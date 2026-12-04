@@ -89,6 +89,11 @@ describe('getPendingActions', () => {
     expect(getPendingActions({ seller: participant(ProposalStep.VehicleDetails, ActionOwner.Integrator) })[0]?.kind).toBe(PendingActionKind.SendVehicleDetails);
   });
 
+  it('does not list the seller decision when the proposal is closed (owner None at step 13)', () => {
+    expect(getPendingActions({ seller: participant(ProposalStep.SellerAcceptance, ActionOwner.None) })).toEqual([]);
+    expect(getPendingActions({ seller: participant(ProposalStep.SellerAcceptance, ActionOwner.Integrator) })).toEqual([]);
+  });
+
   it('ignores intermediation steps outside their participant or owner', () => {
     expect(
       getPendingActions({

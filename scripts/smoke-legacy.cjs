@@ -34,6 +34,8 @@ assert.strictEqual(typeof client.simulations.createFinancing, 'function');
 assert.strictEqual(typeof client.proposals.uploadDocument, 'function');
 assert.strictEqual(typeof client.webhooks.create, 'function');
 assert.strictEqual(typeof client.v1.proposals.get, 'function');
+for (const method of ['requestSellerNotification', 'sendSeller', 'sendSellerDecision', 'sendSellerDepositAccount', 'sendSellerCompany'])
+  assert.strictEqual(typeof client.proposals[method], 'function', method);
 
 assertThrows(() => new CredicarroClient({ clientId: '', clientSecret: 'x' }), CredicarroConfigurationError, 'clientId vazio');
 assertThrows(

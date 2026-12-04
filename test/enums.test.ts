@@ -11,6 +11,8 @@ import {
   ProposalStatus,
   ProposalStep,
   ProposalType,
+  SellerDecision,
+  SellerPersonType,
   SimulationType,
   StepSituation,
   WebhookAuthenticationType,
@@ -27,6 +29,8 @@ import {
   proposalStatusFromWireValue,
   proposalStepFromWireValue,
   proposalTypeFromWireValue,
+  sellerDecisionFromWireValue,
+  sellerPersonTypeFromWireValue,
   simulationTypeFromWireValue,
   stepSituationFromWireValue,
   webhookAuthenticationTypeFromWireValue,
@@ -37,7 +41,7 @@ import {
 describe('enums follow the canonical contract', () => {
   it('has the documented numeric values', () => {
     expect(ProposalStatus).toMatchObject({ Analysing: 1, Approved: 2, Refused: 3, Canceled: 4, ManualAnalysis: 5, Completed: 6, InNegotiation: 7, Expired: 8, Pending: 9 });
-    expect(ProposalStep).toMatchObject({ Undefined: 0, ProposalCreated: 1, ProposalApproved: 2, SellerNotification: 3, BiometryAnalysis: 4, DepositAccount: 5, DocumentSubmission: 6, DocumentCorrection: 7, VehicleDetails: 8, Inspection: 9, Signature: 10, Payment: 11, ProposalCompleted: 12 });
+    expect(ProposalStep).toMatchObject({ Undefined: 0, ProposalCreated: 1, ProposalApproved: 2, SellerNotification: 3, BiometryAnalysis: 4, DepositAccount: 5, DocumentSubmission: 6, DocumentCorrection: 7, VehicleDetails: 8, Inspection: 9, Signature: 10, Payment: 11, ProposalCompleted: 12, SellerAcceptance: 13, CompanyDetails: 14 });
     expect(StepSituation).toMatchObject({ AwaitingSubmission: 1, AwaitingCustomer: 2, Processing: 3, PendingCorrection: 4, Blocked: 5, Completed: 6, Canceled: 7 });
     expect(ActionOwner).toMatchObject({ None: 0, Customer: 1, Integrator: 2, Credicarro: 3 });
     expect(BiometryStatus).toMatchObject({ NotStarted: 0, SessionCreated: 1, InAnalysis: 2, Approved: 3, Rejected: 4 });
@@ -47,6 +51,9 @@ describe('enums follow the canonical contract', () => {
     expect(WebhookType).toMatchObject({ Customer: 1, Simulation: 2, Proposal: 3 });
     expect(WebhookAuthenticationType).toMatchObject({ None: 1, Basic: 2, Jwt: 3 });
     expect(WebhookStatus).toMatchObject({ Active: 1, Inactive: 2 });
+    expect(ProposalEventReason).toMatchObject({ StatusChanged: 1, StepsChanged: 2, DocumentsChanged: 3, SellerAccepted: 4, SellerRejected: 5 });
+    expect(SellerPersonType).toMatchObject({ Individual: 1, Company: 2 });
+    expect(SellerDecision).toMatchObject({ Informed: 1, Accepted: 2, Rejected: 3 });
   });
 
   it.each([
@@ -66,6 +73,8 @@ describe('enums follow the canonical contract', () => {
     ['WebhookType', webhookTypeFromWireValue, WebhookType.Unknown],
     ['WebhookAuthenticationType', webhookAuthenticationTypeFromWireValue, WebhookAuthenticationType.Unknown],
     ['WebhookStatus', webhookStatusFromWireValue, WebhookStatus.Unknown],
+    ['SellerPersonType', sellerPersonTypeFromWireValue, SellerPersonType.Unknown],
+    ['SellerDecision', sellerDecisionFromWireValue, SellerDecision.Unknown],
   ])('%s falls back to Unknown (-1) for unrecognized values', (_name, fromWire, unknown) => {
     expect(unknown).toBe(-1);
     expect(fromWire(424242)).toBe(-1);

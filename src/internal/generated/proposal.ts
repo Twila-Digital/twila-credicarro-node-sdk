@@ -77,6 +77,21 @@ export interface ProposalParticipantWire {
   documentos?: ProposalDocumentWire[] | null;
 }
 
+export interface ProposalSellerCompanyWire {
+  razao_social?: string;
+  nome_fantasia?: string;
+  cnpj?: string;
+  data_abertura?: string;
+}
+
+export interface ProposalSellerWire extends ProposalParticipantWire {
+  tipo_pessoa?: string;
+  decisao?: string | null;
+  data_decisao?: string | null;
+  link_biometria?: string | null;
+  empresa?: ProposalSellerCompanyWire | null;
+}
+
 export interface ProposalDetailsWire {
   id_proposta: string;
   numero: number;
@@ -88,6 +103,45 @@ export interface ProposalDetailsWire {
   motivo_recusa?: string | null;
   link_biometria?: string | null;
   comprador?: ProposalParticipantWire | null;
-  vendedor?: ProposalParticipantWire | null;
+  vendedor?: ProposalSellerWire | null;
   loja?: ProposalParticipantWire | null;
+  intermediacao?: boolean;
+}
+
+export interface SellerNotificationRequestWire {
+  tipo_pessoa: string;
+  email: string;
+  celular: string;
+}
+
+export interface SellerRequestWire {
+  tipo_pessoa: string;
+  nome: string;
+  cpf?: string;
+  cnpj?: string;
+  email: string;
+  celular: string;
+}
+
+export interface SellerDecisionRequestWire {
+  decisao: string;
+}
+
+export interface SellerDepositAccountRequestWire {
+  documentoTitular: string;
+  codigoBanco: string;
+  agencia: string;
+  digitoAgencia: string;
+  conta: string;
+  digitoConta: string;
+  tipoConta: string;
+}
+
+export interface SellerCompanyRequestWire {
+  razao_social: string;
+  nome_fantasia: string;
+  cnpj: string;
+  email: string;
+  telefone: string;
+  data_abertura: string;
 }

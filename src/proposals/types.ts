@@ -8,6 +8,8 @@ import type {
   ProposalStatus,
   ProposalStep,
   ProposalType,
+  SellerDecision,
+  SellerPersonType,
   StepSituation,
 } from './enums';
 import type { DocumentFile } from './documentFile';
@@ -61,6 +63,30 @@ export interface ProposalParticipantState {
   documents: ProposalDocument[];
 }
 
+/** Dados da empresa do vendedor lojista, depois da etapa `DADOS_EMPRESA`. */
+export interface SellerCompanyDetails {
+  legalName: string;
+  tradeName: string;
+  cnpj: string;
+  /** Data de abertura informada em `sendSellerCompany`. */
+  openingDate: string;
+}
+
+/** Retrato do vendedor da intermediação: o do participante, mais tipo de pessoa, decisão e empresa. */
+export interface ProposalSellerState extends ProposalParticipantState {
+  personType: SellerPersonType;
+  personTypeName: string;
+  /** CNPJ do lojista. */
+  cnpj?: string;
+  decision?: SellerDecision;
+  decisionName?: string;
+  /** Data da decisão do vendedor (ISO-8601). */
+  decisionDate?: string;
+  /** Link para o vendedor pessoa física fazer a biometria. */
+  biometryLink?: string;
+  company?: SellerCompanyDetails;
+}
+
 /** Retrato atual da proposta (`GET v2/proposal/{id}`). */
 export interface ProposalDetails {
   id: string;
@@ -74,8 +100,10 @@ export interface ProposalDetails {
   refusalReason?: string;
   biometryLink?: string;
   buyer?: ProposalParticipantState;
-  seller?: ProposalParticipantState;
+  seller?: ProposalSellerState;
   store?: ProposalParticipantState;
+  /** `true` quando a proposta é de intermediação, com um vendedor terceiro. */
+  intermediation: boolean;
 }
 
 /** Proposta na listagem e na consulta v1. */
@@ -114,11 +142,63 @@ export interface ProposalDocumentUpload {
   file: DocumentFile;
 }
 
+/** Pedido de notificação do vendedor pela Credicarro (`requestSellerNotification`). */
+export interface SellerNotificationRequest {
+  personType: SellerPersonType;
+  /** E-mail do vendedor, que recebe o convite. */
+  email: string;
+  /** Exatamente no formato `+55 (DD) 99999-9999`. */
+  phoneNumber: string;
+}
+
+/** Vendedor informado na intermediação (`sendSeller`). */
+export interface SellerInfo {
+  personType: SellerPersonType;
+  /** Nome do vendedor ou razão social do lojista, até 150 caracteres. */
+  name: string;
+  /** CPF do vendedor pessoa física. Obrigatório com `SellerPersonType.Individual`. */
+  cpf?: string;
+  /** CNPJ do lojista. Obrigatório com `SellerPersonType.Company`. */
+  cnpj?: string;
+  email: string;
+  /** Exatamente no formato `+55 (DD) 99999-9999`. */
+  phoneNumber: string;
+}
+
+/** Conta de recebimento do vendedor da intermediação (`sendSellerDepositAccount`). */
+export interface SellerDepositAccount {
+  /** CPF do vendedor pessoa física ou CNPJ do lojista. */
+  holderDocument: string;
+  bankCode: string;
+  branch: string;
+  branchDigit: string;
+  accountNumber: string;
+  accountDigit: string;
+  accountType: DepositAccountType;
+}
+
+/** Dados da empresa do vendedor lojista (`sendSellerCompany`). */
+export interface SellerCompany {
+  legalName: string;
+  tradeName: string;
+  /** Precisa ser o CNPJ do titular da conta de recebimento do vendedor. */
+  cnpj: string;
+  email: string;
+  /** Exatamente no formato `+55 (DD) 99999-9999`. */
+  phoneNumber: string;
+  /** Data de abertura (`AAAA-MM-DD`), não futura. `Date` é enviado pela data em UTC. */
+  openingDate: string | Date;
+}
+
 export enum PendingActionKind {
   SendDocuments = 1,
   CorrectDocuments = 2,
   SendVehicleDetails = 3,
   SendDepositAccount = 4,
+  NotifySeller = 5,
+  SendSellerDecision = 6,
+  SendSellerDepositAccount = 7,
+  SendSellerCompany = 8,
 }
 
 /** Ação que o integrador precisa executar para a proposta avançar. */

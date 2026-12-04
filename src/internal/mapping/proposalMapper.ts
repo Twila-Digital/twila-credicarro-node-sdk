@@ -7,7 +7,13 @@ import type {
   ProposalDetailsWire,
   ProposalDocumentWire,
   ProposalParticipantWire,
+  ProposalSellerWire,
   ProposalSummaryWire,
+  SellerCompanyRequestWire,
+  SellerDecisionRequestWire,
+  SellerDepositAccountRequestWire,
+  SellerNotificationRequestWire,
+  SellerRequestWire,
   VehicleDetailRequestWire,
 } from '../generated/proposal';
 import {
@@ -27,7 +33,13 @@ import {
   ProposalStatus,
   ProposalStep,
   ProposalType,
+  SELLER_DECISION_NAMES,
+  SELLER_DECISION_WIRE,
+  SELLER_PERSON_TYPE_NAMES,
+  SELLER_PERSON_TYPE_WIRE,
   STEP_SITUATION_NAMES,
+  SellerDecision,
+  SellerPersonType,
   StepSituation,
 } from '../../proposals/enums';
 import type {
@@ -39,7 +51,12 @@ import type {
   ProposalDocument,
   ProposalDocumentUpload,
   ProposalParticipantState,
+  ProposalSellerState,
   ProposalSummary,
+  SellerCompany,
+  SellerDepositAccount,
+  SellerInfo,
+  SellerNotificationRequest,
   VehicleDetails,
 } from '../../proposals/types';
 import { enumFromName, resolveEnum } from '../util/enumMapping';
@@ -74,6 +91,52 @@ export function documentUploadToWire(upload: ProposalDocumentUpload): DocumentUp
   };
 }
 
+export function sellerNotificationToWire(request: SellerNotificationRequest): SellerNotificationRequestWire {
+  return {
+    tipo_pessoa: SELLER_PERSON_TYPE_WIRE[request.personType] ?? '',
+    email: request.email,
+    celular: request.phoneNumber,
+  };
+}
+
+export function sellerToWire(seller: SellerInfo): SellerRequestWire {
+  return {
+    tipo_pessoa: SELLER_PERSON_TYPE_WIRE[seller.personType] ?? '',
+    nome: seller.name,
+    cpf: seller.cpf,
+    cnpj: seller.cnpj,
+    email: seller.email,
+    celular: seller.phoneNumber,
+  };
+}
+
+export function sellerDecisionToWire(decision: SellerDecision): SellerDecisionRequestWire {
+  return { decisao: SELLER_DECISION_WIRE[decision] ?? '' };
+}
+
+export function sellerDepositAccountToWire(account: SellerDepositAccount): SellerDepositAccountRequestWire {
+  return {
+    documentoTitular: account.holderDocument,
+    codigoBanco: account.bankCode,
+    agencia: account.branch,
+    digitoAgencia: account.branchDigit,
+    conta: account.accountNumber,
+    digitoConta: account.accountDigit,
+    tipoConta: DEPOSIT_ACCOUNT_TYPE_WIRE[account.accountType] ?? '',
+  };
+}
+
+export function sellerCompanyToWire(company: SellerCompany): SellerCompanyRequestWire {
+  return {
+    razao_social: company.legalName,
+    nome_fantasia: company.tradeName,
+    cnpj: company.cnpj,
+    email: company.email,
+    telefone: company.phoneNumber,
+    data_abertura: typeof company.openingDate === 'string' ? company.openingDate : company.openingDate.toISOString().slice(0, 10),
+  };
+}
+
 /** Consulta v1 / listagem: o `status` vem pelo nome em inglês. */
 export function proposalSummaryToPublic(wire: ProposalSummaryWire): ProposalSummary {
   return protectPii({
@@ -104,8 +167,34 @@ export function proposalDetailsToPublic(wire: ProposalDetailsWire): ProposalDeta
     refusalReason: wire.motivo_recusa ?? undefined,
     biometryLink: wire.link_biometria ?? undefined,
     buyer: wire.comprador ? participantToPublic(wire.comprador, wire.comprador.cpf) : undefined,
-    seller: wire.vendedor ? participantToPublic(wire.vendedor, wire.vendedor.cpf) : undefined,
+    seller: wire.vendedor ? sellerToPublic(wire.vendedor) : undefined,
     store: wire.loja ? participantToPublic(wire.loja, wire.loja.cnpj, false) : undefined,
+    intermediation: wire.intermediacao === true,
+  });
+}
+
+/** Vendedor da intermediação: `document` é o CPF da pessoa física ou, sem ele, o CNPJ do lojista. */
+export function sellerToPublic(wire: ProposalSellerWire): ProposalSellerState {
+  const decisionName = typeof wire.decisao === 'string' && wire.decisao.length > 0 ? wire.decisao : undefined;
+  const company = wire.empresa;
+
+  return protectPii({
+    ...participantToPublic(wire, wire.cpf ?? wire.cnpj),
+    personType: enumFromName(SELLER_PERSON_TYPE_NAMES, wire.tipo_pessoa, SellerPersonType.Unknown),
+    personTypeName: wire.tipo_pessoa ?? '',
+    cnpj: wire.cnpj ?? undefined,
+    decision: decisionName ? enumFromName(SELLER_DECISION_NAMES, decisionName, SellerDecision.Unknown) : undefined,
+    decisionName,
+    decisionDate: wire.data_decisao ?? undefined,
+    biometryLink: wire.link_biometria ?? undefined,
+    company: company
+      ? {
+          legalName: company.razao_social ?? '',
+          tradeName: company.nome_fantasia ?? '',
+          cnpj: company.cnpj ?? '',
+          openingDate: company.data_abertura ?? '',
+        }
+      : undefined,
   });
 }
 

@@ -33,7 +33,7 @@ import { QueryStringBuilder } from '../http/queryString';
 import { toIsoString } from '../util/date';
 import { enumFromName, resolveEnum } from '../util/enumMapping';
 import { protectPii } from '../util/pii';
-import { participantToPublic } from './proposalMapper';
+import { participantToPublic, sellerToPublic } from './proposalMapper';
 
 export function createWebhookRequestToWire(request: CreateWebhookRequest): CreateWebhookRequestWire {
   return {
@@ -105,7 +105,7 @@ export function proposalWebhookEventToPublic(wire: ProposalWebhookEventWire): Pr
     refusalReason: wire.motivo_recusa ?? undefined,
     eventDate: wire.data_evento ?? undefined,
     buyer: wire.comprador ? participantToPublic(wire.comprador, wire.comprador.cpf) : undefined,
-    seller: wire.vendedor ? participantToPublic(wire.vendedor, wire.vendedor.cpf) : undefined,
+    seller: wire.vendedor ? sellerToPublic(wire.vendedor) : undefined,
     store: wire.loja ? participantToPublic(wire.loja, wire.loja.cnpj, false) : undefined,
     isDetailed: isDetailedPayload(wire),
   });

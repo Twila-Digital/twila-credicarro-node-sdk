@@ -16,6 +16,11 @@ import {
   documentUploadToWire,
   proposalDetailsToPublic,
   proposalSummaryToPublic,
+  sellerCompanyToWire,
+  sellerDecisionToWire,
+  sellerDepositAccountToWire,
+  sellerNotificationToWire,
+  sellerToWire,
   vehicleDetailsToWire,
 } from '../../src/internal/mapping/proposalMapper';
 import {
@@ -40,7 +45,25 @@ import {
   webhookResendResultToPublic,
   webhookToPublic,
 } from '../../src/internal/mapping/webhookMapper';
-import { DepositAccountType, DocumentType, ProposalParticipant } from '../../src/proposals/enums';
+import {
+  ACTION_OWNER_NAMES,
+  BIOMETRY_STATUS_NAMES,
+  DEPOSIT_ACCOUNT_TYPE_WIRE,
+  DOCUMENT_STATUS_NAMES,
+  DepositAccountType,
+  DocumentType,
+  PROPOSAL_PARTICIPANT_WIRE,
+  PROPOSAL_STATUS_NAMES,
+  PROPOSAL_STEP_NAMES,
+  ProposalParticipant,
+  SELLER_DECISION_NAMES,
+  SELLER_DECISION_WIRE,
+  SELLER_PERSON_TYPE_NAMES,
+  SELLER_PERSON_TYPE_WIRE,
+  STEP_SITUATION_NAMES,
+  SellerDecision,
+  SellerPersonType,
+} from '../../src/proposals/enums';
 import { OccupationType } from '../../src/customers/types';
 import { WebhookAuthenticationType, WebhookStatus, WebhookType } from '../../src/webhooks/types';
 import {
@@ -80,6 +103,11 @@ const SDK_OPERATIONS: [Method, string][] = [
   ['post', '/v2/proposal/{propostaId}/vehicle-detail'],
   ['post', '/v2/proposal/{propostaId}/deposit-account'],
   ['post', '/v2/proposal/{propostaId}/document'],
+  ['post', '/v2/proposal/{propostaId}/seller/notification'],
+  ['post', '/v2/proposal/{propostaId}/seller'],
+  ['post', '/v2/proposal/{propostaId}/seller/decision'],
+  ['post', '/v2/proposal/{propostaId}/seller/deposit-account'],
+  ['post', '/v2/proposal/{propostaId}/seller/company'],
   ['get', '/v1/proposal/simulation/range/financing'],
   ['get', '/v1/proposal/simulation/range/refinancing'],
   ['post', '/v1/proposal/simulation/financing'],
@@ -138,6 +166,16 @@ describe('contrato contra o openapi.yaml público', () => {
       operationOf(document, method, path),
       `Operação ${method.toUpperCase()} ${path} não encontrada — o SDK e a API divergiram.`,
     ).toBeDefined();
+  });
+
+  it('o SDK cobre todas as operações do openapi.yaml', () => {
+    const covered = new Set(SDK_OPERATIONS.map(([method, path]) => `${method} ${path}`));
+    const documented = Object.entries(document.paths).flatMap(([path, operations]) =>
+      Object.keys(operations).map((method) => `${method} ${path}`),
+    );
+
+    expect(documented.filter((operation) => !covered.has(operation))).toEqual([]);
+    expect(covered.size).toBe(documented.length);
   });
 
   it('as rotas autenticadas exigem bearerAuth e a de token não', () => {
@@ -226,6 +264,68 @@ describe('wire types de requisição só usam propriedades do schema e cobrem os
       () => documentUploadToWire({ participant: ProposalParticipant.Buyer, documentType: DocumentType.Cnh, file }),
     ],
     [
+      'proposals.requestSellerNotification',
+      'post',
+      '/v2/proposal/{propostaId}/seller/notification',
+      () => sellerNotificationToWire({ personType: SellerPersonType.Individual, email: 'vendedor@exemplo.com', phoneNumber: '+55 (11) 99999-9999' }),
+    ],
+    [
+      'proposals.sendSeller (pessoa física)',
+      'post',
+      '/v2/proposal/{propostaId}/seller',
+      () =>
+        sellerToWire({
+          personType: SellerPersonType.Individual,
+          name: 'Maria da Silva',
+          cpf: '98765432100',
+          email: 'vendedor@exemplo.com',
+          phoneNumber: '+55 (11) 99999-9999',
+        }),
+    ],
+    [
+      'proposals.sendSeller (lojista)',
+      'post',
+      '/v2/proposal/{propostaId}/seller',
+      () =>
+        sellerToWire({
+          personType: SellerPersonType.Company,
+          name: 'Loja Exemplo LTDA',
+          cnpj: '11222333000181',
+          email: 'contato@exemplo.com',
+          phoneNumber: '+55 (11) 99999-9999',
+        }),
+    ],
+    ['proposals.sendSellerDecision', 'post', '/v2/proposal/{propostaId}/seller/decision', () => sellerDecisionToWire(SellerDecision.Accepted)],
+    [
+      'proposals.sendSellerDepositAccount',
+      'post',
+      '/v2/proposal/{propostaId}/seller/deposit-account',
+      () =>
+        sellerDepositAccountToWire({
+          holderDocument: '98765432100',
+          bankCode: '001',
+          branch: '1234',
+          branchDigit: '5',
+          accountNumber: '123456',
+          accountDigit: '7',
+          accountType: DepositAccountType.Checking,
+        }),
+    ],
+    [
+      'proposals.sendSellerCompany',
+      'post',
+      '/v2/proposal/{propostaId}/seller/company',
+      () =>
+        sellerCompanyToWire({
+          legalName: 'Loja Exemplo LTDA',
+          tradeName: 'Loja Exemplo',
+          cnpj: '11222333000181',
+          email: 'contato@exemplo.com',
+          phoneNumber: '+55 (11) 99999-9999',
+          openingDate: '2020-01-01',
+        }),
+    ],
+    [
       'webhooks.create',
       'post',
       '/v1/webhook',
@@ -286,8 +386,27 @@ describe('wire types de requisição só usam propriedades do schema e cobrem os
       ['post', '/v1/proposal/simulation/refinancing/without-cpf'],
       ['post', '/v2/proposal/{propostaId}/vehicle-detail'],
       ['post', '/v2/proposal/{propostaId}/deposit-account'],
+      ['post', '/v2/proposal/{propostaId}/seller/notification'],
+      ['post', '/v2/proposal/{propostaId}/seller'],
+      ['post', '/v2/proposal/{propostaId}/seller/decision'],
+      ['post', '/v2/proposal/{propostaId}/seller/deposit-account'],
+      ['post', '/v2/proposal/{propostaId}/seller/company'],
     ] as [Method, string][]) {
       expect(headerParameterNames(document, operation(method, path)), `${path} não usa Idempotency-Key`).not.toContain('Idempotency-Key');
+    }
+  });
+
+  it('as rotas do vendedor respondem com os status de sucesso que o SDK espera', () => {
+    const expected: [string, string][] = [
+      ['/v2/proposal/{propostaId}/seller/notification', '202'],
+      ['/v2/proposal/{propostaId}/seller', '201'],
+      ['/v2/proposal/{propostaId}/seller/decision', '204'],
+      ['/v2/proposal/{propostaId}/seller/deposit-account', '204'],
+      ['/v2/proposal/{propostaId}/seller/company', '204'],
+    ];
+    for (const [path, status] of expected) {
+      const success = Object.keys(operation('post', path).responses ?? {}).filter((code) => code.startsWith('2'));
+      expect(success, path).toEqual([status]);
     }
   });
 
@@ -418,6 +537,32 @@ describe('os mappers de resposta só leem propriedades presentes no schema', () 
 
     const token = responseSchemaOf(document, operation('post', '/v1/authentication/accesstoken'), '200');
     expect(Object.keys(token.properties ?? {})).toEqual(expect.arrayContaining(['token_de_acesso', 'expira_em_segundos', 'expira_em']));
+  });
+
+  it('os enums da consulta v2 e das rotas do vendedor só têm nomes que o SDK conhece', () => {
+    const proposal = responseSchemaOf(document, operation('get', '/v2/proposal/{propostaId}'), '200');
+    const seller = resolveSchema(document, proposal.properties?.vendedor);
+    const activeStep = resolveSchema(document, seller.properties?.status_ativo);
+    const documentItem = resolveSchema(document, resolveSchema(document, seller.properties?.documentos).items);
+    const enumOf = (schema: Schema | undefined): string[] => (resolveSchema(document, schema).enum ?? []) as string[];
+    const wireValues = (map: Readonly<Record<number, string>>): string[] => Object.values(map).sort();
+
+    expect(Object.keys(PROPOSAL_STATUS_NAMES)).toEqual(expect.arrayContaining(enumOf(proposal.properties?.status)));
+    expect(Object.keys(PROPOSAL_STEP_NAMES)).toEqual(expect.arrayContaining(enumOf(activeStep.properties?.etapa)));
+    expect(Object.keys(STEP_SITUATION_NAMES)).toEqual(expect.arrayContaining(enumOf(activeStep.properties?.situacao)));
+    expect(Object.keys(ACTION_OWNER_NAMES)).toEqual(expect.arrayContaining(enumOf(activeStep.properties?.responsavel_acao)));
+    expect(Object.keys(BIOMETRY_STATUS_NAMES)).toEqual(expect.arrayContaining(enumOf(seller.properties?.biometria)));
+    expect(Object.keys(DOCUMENT_STATUS_NAMES)).toEqual(expect.arrayContaining(enumOf(documentItem.properties?.status)));
+    expect(Object.keys(SELLER_PERSON_TYPE_NAMES).sort()).toEqual(enumOf(seller.properties?.tipo_pessoa).sort());
+    expect(Object.keys(SELLER_DECISION_NAMES).sort()).toEqual(enumOf(seller.properties?.decisao).sort());
+
+    const request = (path: string): Schema => requestSchemaOf(document, operation('post', path));
+    expect(wireValues(SELLER_PERSON_TYPE_WIRE)).toEqual(enumOf(request('/v2/proposal/{propostaId}/seller').properties?.tipo_pessoa).sort());
+    expect(wireValues(SELLER_DECISION_WIRE)).toEqual(enumOf(request('/v2/proposal/{propostaId}/seller/decision').properties?.decisao).sort());
+    expect(wireValues(DEPOSIT_ACCOUNT_TYPE_WIRE)).toEqual(
+      enumOf(request('/v2/proposal/{propostaId}/seller/deposit-account').properties?.tipoConta).sort(),
+    );
+    expect(wireValues(PROPOSAL_PARTICIPANT_WIRE)).toEqual(enumOf(request('/v2/proposal/{propostaId}/document').properties?.participante).sort());
   });
 
   it('ProblemDetails tem os campos que o SDK interpreta', () => {

@@ -9,10 +9,13 @@ export interface ProposalParticipants {
 }
 
 /**
- * Lista o que o integrador precisa fazer agora. Considera só participantes cuja etapa ativa tem o
- * integrador como responsável (`ActionOwner.Integrator`):
+ * Lista o que o integrador precisa fazer agora. Considera os participantes cuja etapa ativa tem o integrador
+ * como responsável (`ActionOwner.Integrator`):
  * etapa 6 → `SendDocuments` (documentos Pending); 7 → `CorrectDocuments` (documentos Invalid);
- * 8 → `SendVehicleDetails`; 5 → `SendDepositAccount`.
+ * 8 → `SendVehicleDetails`; 5 → `SendDepositAccount` (comprador) ou `SendSellerDepositAccount` (vendedor);
+ * 3 da loja → `NotifySeller`; 14 do vendedor → `SendSellerCompany`.
+ * Inclui também a etapa 13 do vendedor (`ActionOwner.Customer`) → `SendSellerDecision`, que só se aplica à notificação
+ * própria; na notificação pela Credicarro, o vendedor decide pelo convite.
  */
 export function getPendingActions(proposal: ProposalParticipants): PendingAction[] {
   const participants: [ProposalParticipant, ProposalParticipantState | undefined][] = [
@@ -33,7 +36,12 @@ export function getPendingActions(proposal: ProposalParticipants): PendingAction
 
 function actionFor(participant: ProposalParticipant, state: ProposalParticipantState): PendingAction | undefined {
   const active = state.activeStep;
-  if (!active || active.actionOwner !== ActionOwner.Integrator) return undefined;
+  if (!active) return undefined;
+
+  if (participant === ProposalParticipant.Seller && active.step === ProposalStep.SellerAcceptance && active.actionOwner === ActionOwner.Customer)
+    return build(participant, active.step, PendingActionKind.SendSellerDecision, []);
+
+  if (active.actionOwner !== ActionOwner.Integrator) return undefined;
 
   switch (active.step) {
     case ProposalStep.DocumentSubmission:
@@ -43,7 +51,16 @@ function actionFor(participant: ProposalParticipant, state: ProposalParticipantS
     case ProposalStep.VehicleDetails:
       return build(participant, active.step, PendingActionKind.SendVehicleDetails, []);
     case ProposalStep.DepositAccount:
-      return build(participant, active.step, PendingActionKind.SendDepositAccount, []);
+      return build(
+        participant,
+        active.step,
+        participant === ProposalParticipant.Seller ? PendingActionKind.SendSellerDepositAccount : PendingActionKind.SendDepositAccount,
+        [],
+      );
+    case ProposalStep.SellerNotification:
+      return participant === ProposalParticipant.Store ? build(participant, active.step, PendingActionKind.NotifySeller, []) : undefined;
+    case ProposalStep.CompanyDetails:
+      return participant === ProposalParticipant.Seller ? build(participant, active.step, PendingActionKind.SendSellerCompany, []) : undefined;
     default:
       return undefined;
   }

@@ -6,6 +6,8 @@ import {
   CredicarroWebhookSignatureError,
   DocumentStatus,
   ProposalEventReason,
+  SellerDecision,
+  SellerPersonType,
   ProposalStatus,
   ProposalStep,
   computeWebhookSignature,
@@ -231,6 +233,8 @@ describe('parseWebhookEvent', () => {
     ['STATUS_ALTERADO', ProposalEventReason.StatusChanged],
     ['ETAPAS_ALTERADAS', ProposalEventReason.StepsChanged],
     ['DOCUMENTOS_ALTERADOS', ProposalEventReason.DocumentsChanged],
+    ['VENDEDOR_ACEITOU', ProposalEventReason.SellerAccepted],
+    ['VENDEDOR_RECUSOU', ProposalEventReason.SellerRejected],
     ['NOVO_MOTIVO', ProposalEventReason.Unknown],
   ])('maps motivo_evento %s', (name, expected) => {
     const event = parseWebhookEventUnverified(JSON.stringify({ id_proposta: 'bea8d060-f93d-48eb-b6c4-45f64483cdd9', enum_status: 2, status: 'APROVADA', motivo_evento: name }));
@@ -238,6 +242,42 @@ describe('parseWebhookEvent', () => {
     expect(event.eventReason).toBe(expected);
     expect(event.eventReasonRaw).toBe(name);
     expect(event.isDetailed).toBe(true);
+  });
+
+  it('maps the intermediation seller in the v2 payload', () => {
+    const event = parseWebhookEventUnverified(
+      JSON.stringify({
+        ...V2_PROPOSAL_WIRE,
+        motivo_evento: 'VENDEDOR_ACEITOU',
+        data_evento: '2026-10-12T17:20:31.512+00:00',
+        vendedor: {
+          cpf: '98765432100',
+          enum_biometria: null,
+          biometria: null,
+          status_ativo: { enum_etapa: 5, etapa: 'CONTA_RECEBIMENTO', enum_situacao: 1, situacao: 'AGUARDANDO_ENVIO', enum_responsavel_acao: 2, responsavel_acao: 'INTEGRADOR' },
+          etapas_concluidas: [{ enum_etapa: 13, etapa: 'ACEITE_VENDEDOR', data: '2026-10-12T15:10:00-03:00' }],
+          documentos: [],
+          tipo_pessoa: 'FISICA',
+          cnpj: null,
+          decisao: 'ACEITO',
+          data_decisao: '2026-10-12T15:10:00-03:00',
+          link_biometria: null,
+          empresa: null,
+        },
+      }),
+    );
+
+    expect(event.eventReason).toBe(ProposalEventReason.SellerAccepted);
+    expect(event.seller).toMatchObject({
+      document: '98765432100',
+      personType: SellerPersonType.Individual,
+      decision: SellerDecision.Accepted,
+      decisionDate: '2026-10-12T15:10:00-03:00',
+      activeStep: { step: ProposalStep.DepositAccount },
+    });
+    expect(event.seller?.cnpj).toBeUndefined();
+    expect(event.seller?.company).toBeUndefined();
+    expect(event.seller?.biometryLink).toBeUndefined();
   });
 
   it('exposes the same functions through CredicarroWebhookEvent', () => {

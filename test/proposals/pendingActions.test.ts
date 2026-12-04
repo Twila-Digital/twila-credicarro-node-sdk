@@ -55,6 +55,56 @@ describe('getPendingActions', () => {
     ]);
   });
 
+  it('maps the intermediation steps: store notification, seller decision, seller account and company', () => {
+    const notification = getPendingActions({ store: participant(ProposalStep.SellerNotification, ActionOwner.Integrator) });
+    const decision = getPendingActions({ seller: participant(ProposalStep.SellerAcceptance, ActionOwner.Customer) });
+    const account = getPendingActions({ seller: participant(ProposalStep.DepositAccount, ActionOwner.Integrator) });
+    const company = getPendingActions({ seller: participant(ProposalStep.CompanyDetails, ActionOwner.Integrator) });
+
+    expect(notification).toEqual([
+      { participant: ProposalParticipant.Store, step: ProposalStep.SellerNotification, kind: PendingActionKind.NotifySeller, documentTypes: [], documentTypesRaw: [] },
+    ]);
+    expect(decision).toEqual([
+      { participant: ProposalParticipant.Seller, step: ProposalStep.SellerAcceptance, kind: PendingActionKind.SendSellerDecision, documentTypes: [], documentTypesRaw: [] },
+    ]);
+    expect(account).toEqual([
+      { participant: ProposalParticipant.Seller, step: ProposalStep.DepositAccount, kind: PendingActionKind.SendSellerDepositAccount, documentTypes: [], documentTypesRaw: [] },
+    ]);
+    expect(company).toEqual([
+      { participant: ProposalParticipant.Seller, step: ProposalStep.CompanyDetails, kind: PendingActionKind.SendSellerCompany, documentTypes: [], documentTypesRaw: [] },
+    ]);
+  });
+
+  it('maps the seller documents and vehicle details to the shared actions', () => {
+    const actions = getPendingActions({
+      seller: participant(ProposalStep.DocumentSubmission, ActionOwner.Integrator, [
+        [DocumentType.CnpjCard, DocumentStatus.Pending],
+        [DocumentType.EcvReport, DocumentStatus.Valid],
+      ]),
+    });
+
+    expect(actions).toEqual([
+      { participant: ProposalParticipant.Seller, step: ProposalStep.DocumentSubmission, kind: PendingActionKind.SendDocuments, documentTypes: [DocumentType.CnpjCard], documentTypesRaw: [11] },
+    ]);
+    expect(getPendingActions({ seller: participant(ProposalStep.VehicleDetails, ActionOwner.Integrator) })[0]?.kind).toBe(PendingActionKind.SendVehicleDetails);
+  });
+
+  it('does not list the seller decision when the proposal is closed (owner None at step 13)', () => {
+    expect(getPendingActions({ seller: participant(ProposalStep.SellerAcceptance, ActionOwner.None) })).toEqual([]);
+    expect(getPendingActions({ seller: participant(ProposalStep.SellerAcceptance, ActionOwner.Integrator) })).toEqual([]);
+  });
+
+  it('ignores intermediation steps outside their participant or owner', () => {
+    expect(
+      getPendingActions({
+        buyer: participant(ProposalStep.SellerNotification, ActionOwner.Integrator),
+        seller: participant(ProposalStep.SellerAcceptance, ActionOwner.Credicarro),
+        store: participant(ProposalStep.CompanyDetails, ActionOwner.Integrator),
+      }),
+    ).toEqual([]);
+    expect(getPendingActions({ buyer: participant(ProposalStep.SellerAcceptance, ActionOwner.Customer) })).toEqual([]);
+  });
+
   it('ignores participants whose action owner is not the integrator', () => {
     const actions = getPendingActions({
       buyer: participant(ProposalStep.DocumentSubmission, ActionOwner.Customer, [[DocumentType.Cnh, DocumentStatus.Pending]]),

@@ -95,4 +95,15 @@ describe('isRetrySafe', () => {
     expect(isRetrySafe('DELETE', 'v1/webhook/abc', false)).toBe(true);
     expect(isRetrySafe('PUT', 'v2/proposal/abc', false)).toBe(false);
   });
+
+  it('POST seller/deposit-account replaces the account and is retry-safe; the other seller routes are not', () => {
+    expect(isRetrySafe('POST', 'v2/proposal/abc/seller/deposit-account', false)).toBe(true);
+    for (const route of ['seller', 'seller/notification', 'seller/decision', 'seller/company'])
+      expect(isRetrySafe('POST', `v2/proposal/abc/${route}`, false)).toBe(false);
+  });
+
+  it('never generates a key automatically for the seller routes', () => {
+    for (const route of ['seller', 'seller/notification', 'seller/decision', 'seller/deposit-account', 'seller/company'])
+      expect(requiresAutomaticIdempotencyKey('POST', `v2/proposal/abc/${route}`)).toBe(false);
+  });
 });

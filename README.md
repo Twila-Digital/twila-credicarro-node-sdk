@@ -166,13 +166,18 @@ for (const acao of getPendingActions(proposta)) {
       console.log(acao.participant, acao.documentTypes);
       break;
     case PendingActionKind.SendVehicleDetails: // etapa DADOS_VEICULO
-    case PendingActionKind.SendDepositAccount: // etapa CONTA_RECEBIMENTO (refinanciamento)
+    case PendingActionKind.SendDepositAccount: // etapa CONTA_RECEBIMENTO do comprador (refinanciamento)
+      break;
+    case PendingActionKind.NotifySeller: // etapa NOTIFICACAO_VENDEDOR da loja (intermediação)
+    case PendingActionKind.SendSellerDecision: // etapa ACEITE_VENDEDOR do vendedor, só na notificação própria
+    case PendingActionKind.SendSellerDepositAccount: // etapa CONTA_RECEBIMENTO do vendedor
+    case PendingActionKind.SendSellerCompany: // etapa DADOS_EMPRESA do vendedor lojista
       break;
   }
 }
 ```
 
-`getPendingActions` considera só os participantes (comprador, vendedor, loja) cuja etapa ativa tem o **integrador** como responsável. Funciona também com o evento do webhook v2.
+`getPendingActions` considera os participantes (comprador, vendedor, loja) cuja etapa ativa tem o **integrador** como responsável e, na intermediação, a etapa `ACEITE_VENDEDOR` do vendedor (`SendSellerDecision`), que só se aplica à notificação própria. Funciona também com o evento do webhook v2.
 
 ### 5. Enviar documentos e dados
 
@@ -201,13 +206,61 @@ await client.proposals.sendVehicleDetails(propostaId, {
 
 Para refinanciamento, a conta de recebimento: `client.proposals.sendDepositAccount(propostaId, { holderCpf, bankCode, branch, branchDigit, accountNumber, accountDigit, accountType: DepositAccountType.Checking })`.
 
+### 6. Intermediação (vendedor terceiro)
+
+Na intermediação, quem vende o veículo é um terceiro: uma pessoa física (`SellerPersonType.Individual`) ou um lojista (`SellerPersonType.Company`). A consulta traz `proposta.intermediation === true` e, depois de informado, `proposta.seller` com `personType`, `decision`, `decisionDate`, `biometryLink`, `cnpj` e `company`. A Credicarro define o modo de notificação da sua organização.
+
+```typescript
+import { DepositAccountType, SellerDecision, SellerPersonType } from '@twila/credicarro';
+
+// Loja em NOTIFICACAO_VENDEDOR. Notificação pela Credicarro: peça o convite (202)...
+await client.proposals.requestSellerNotification(propostaId, {
+  personType: SellerPersonType.Individual,
+  email: 'vendedor@exemplo.com',
+  phoneNumber: '+55 (11) 99999-9999',
+});
+
+// ...ou, na notificação própria, informe o vendedor (201) e registre a decisão dele (204).
+await client.proposals.sendSeller(propostaId, {
+  personType: SellerPersonType.Individual,
+  name: 'Maria da Silva',
+  cpf: '98765432100',
+  email: 'vendedor@exemplo.com',
+  phoneNumber: '+55 (11) 99999-9999',
+});
+await client.proposals.sendSellerDecision(propostaId, SellerDecision.Accepted);
+
+// Vendedor em CONTA_RECEBIMENTO: CPF do vendedor pessoa física ou CNPJ do lojista.
+await client.proposals.sendSellerDepositAccount(propostaId, {
+  holderDocument: '98765432100',
+  bankCode: '001',
+  branch: '1234',
+  branchDigit: '5',
+  accountNumber: '123456',
+  accountDigit: '7',
+  accountType: DepositAccountType.Checking,
+});
+
+// Lojista em DADOS_EMPRESA: o CNPJ precisa ser o do titular da conta de recebimento.
+await client.proposals.sendSellerCompany(propostaId, {
+  legalName: 'Loja Exemplo LTDA',
+  tradeName: 'Loja Exemplo',
+  cnpj: '11222333000181',
+  email: 'contato@exemplo.com',
+  phoneNumber: '+55 (11) 99999-9999',
+  openingDate: '2020-01-01',
+});
+```
+
+Documentos e dados do veículo do vendedor usam `uploadDocument` (com `ProposalParticipant.Seller`) e `sendVehicleDetails`. O vendedor pessoa física precisa estar cadastrado antes em `client.customers.upsert`. Na notificação pela Credicarro, use `requestSellerNotification` **ou** `sendSeller`, não os dois. O webhook v2 traz `eventReason` `SellerAccepted` ou `SellerRejected` quando o vendedor decide. Erros de regra vêm como `CredicarroBusinessRuleError` com `errorCode` `Seller.Integration.*` (por exemplo, `Seller.Integration.SelfManaged` ou `Seller.Integration.NotInNotificationStep`).
+
 ## Clientes por recurso
 
 | Cliente | Métodos |
 | --- | --- |
 | `client.customers` | `upsert`, `create`, `upsertAddress`, `upsertProfessionalData` |
 | `client.simulations` | `getFinancingRange`, `getRefinancingRange`, `getCommissionReturns`, `createFinancing`, `createRefinancing`, `get`, `list` |
-| `client.proposals` | `create`, `get`, `list`, `sendVehicleDetails`, `sendDepositAccount`, `uploadDocument` |
+| `client.proposals` | `create`, `get`, `list`, `sendVehicleDetails`, `sendDepositAccount`, `uploadDocument`, `requestSellerNotification`, `sendSeller`, `sendSellerDecision`, `sendSellerDepositAccount`, `sendSellerCompany` |
 | `client.webhooks` | `create`, `list`, `update`, `delete`, `listDeliveries`, `resend` |
 | `client.v1.simulations` | `getFinancingRange(placa)`, `getRefinancingRange(placa)`, `createFinancing`, `createRefinancing`, `createFinancingWithoutCpf`, `createRefinancingWithoutCpf` (rotas v1, sem `storeCnpj`) |
 | `client.v1.proposals` | `create`, `get` (rotas v1; `get` devolve `ProposalSummary`) |
@@ -244,7 +297,7 @@ const client = new CredicarroClient({
 });
 ```
 
-O SDK só **repete** o que é seguro repetir: `GET`; gerar token; `POST` com `Idempotency-Key`; `POST v2/proposal/{id}/vehicle-detail` e `deposit-account` (substituem o que foi enviado); `PUT`/`DELETE v1/webhook/{id}`. **Não** repete `POST v1/webhook` nem `POST v1/customer/unified` sem chave. Repete somente `408`, `429` (respeitando `Retry-After`), `500` (`retryOn500`, padrão `true`, como recomenda a documentação), `502`, `503`, `504`, falha de rede e timeout de tentativa — nunca outros `4xx`.
+O SDK só **repete** o que é seguro repetir: `GET`; gerar token; `POST` com `Idempotency-Key`; `POST v2/proposal/{id}/vehicle-detail`, `deposit-account` e `seller/deposit-account` (substituem o que foi enviado); `PUT`/`DELETE v1/webhook/{id}`. **Não** repete `POST v1/webhook`, `POST v1/customer/unified` sem chave nem as demais rotas do vendedor (`seller/notification`, `seller`, `seller/decision`, `seller/company`), que não aceitam `Idempotency-Key`. Repete somente `408`, `429` (respeitando `Retry-After`), `500` (`retryOn500`, padrão `true`, como recomenda a documentação), `502`, `503`, `504`, falha de rede e timeout de tentativa — nunca outros `4xx`.
 
 `Idempotency-Key` é gerada automaticamente (um UUID por chamada lógica, **o mesmo em todas as tentativas**) em `customers.create`, `upsertAddress`, `upsertProfessionalData`, `simulations.createFinancing/createRefinancing`, `proposals.create` e `proposals.uploadDocument` (e nas rotas v1 equivalentes). `resilience.disableAutomaticIdempotencyKey` desliga a geração automática (exceto no envio de documento, onde o header é obrigatório) — e, sem a chave, essas chamadas deixam de ser repetidas.
 

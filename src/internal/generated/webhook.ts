@@ -1,4 +1,4 @@
-import type { ProposalParticipantWire } from './proposal';
+import type { ProposalParticipantWire, ProposalSellerWire } from './proposal';
 
 export interface CreateWebhookRequestWire {
   tipo: number;
@@ -50,6 +50,6 @@ export interface ProposalWebhookEventWire {
   motivo_recusa?: string | null;
   data_evento?: string | null;
   comprador?: ProposalParticipantWire | null;
-  vendedor?: ProposalParticipantWire | null;
+  vendedor?: ProposalSellerWire | null;
   loja?: ProposalParticipantWire | null;
 }

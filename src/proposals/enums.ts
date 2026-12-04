@@ -68,6 +68,8 @@ export enum ProposalStep {
   Signature = 10,
   Payment = 11,
   ProposalCompleted = 12,
+  SellerAcceptance = 13,
+  CompanyDetails = 14,
   Unknown = -1,
 }
 
@@ -89,6 +91,8 @@ export const PROPOSAL_STEP_NAMES: Readonly<Record<string, ProposalStep>> = {
   ASSINATURA: ProposalStep.Signature,
   PAGAMENTO: ProposalStep.Payment,
   PROPOSTA_FINALIZADA: ProposalStep.ProposalCompleted,
+  ACEITE_VENDEDOR: ProposalStep.SellerAcceptance,
+  DADOS_EMPRESA: ProposalStep.CompanyDetails,
 };
 
 export enum StepSituation {
@@ -253,6 +257,8 @@ export enum ProposalEventReason {
   StatusChanged = 1,
   StepsChanged = 2,
   DocumentsChanged = 3,
+  SellerAccepted = 4,
+  SellerRejected = 5,
   Unknown = -1,
 }
 
@@ -264,4 +270,50 @@ export const PROPOSAL_EVENT_REASON_NAMES: Readonly<Record<string, ProposalEventR
   STATUS_ALTERADO: ProposalEventReason.StatusChanged,
   ETAPAS_ALTERADAS: ProposalEventReason.StepsChanged,
   DOCUMENTOS_ALTERADOS: ProposalEventReason.DocumentsChanged,
+  VENDEDOR_ACEITOU: ProposalEventReason.SellerAccepted,
+  VENDEDOR_RECUSOU: ProposalEventReason.SellerRejected,
+};
+
+/** Tipo de pessoa do vendedor da intermediação (`FISICA`, `JURIDICA`). */
+export enum SellerPersonType {
+  Individual = 1,
+  Company = 2,
+  Unknown = -1,
+}
+
+export function sellerPersonTypeFromWireValue(value: number): SellerPersonType {
+  return enumFromWireValue(SellerPersonType, value, SellerPersonType.Unknown);
+}
+
+export const SELLER_PERSON_TYPE_NAMES: Readonly<Record<string, SellerPersonType>> = {
+  FISICA: SellerPersonType.Individual,
+  JURIDICA: SellerPersonType.Company,
+};
+
+export const SELLER_PERSON_TYPE_WIRE: Readonly<Record<number, string>> = {
+  [SellerPersonType.Individual]: 'FISICA',
+  [SellerPersonType.Company]: 'JURIDICA',
+};
+
+/** Decisão do vendedor da intermediação sobre a proposta (`INFORMADO`, `ACEITO`, `RECUSADO`). */
+export enum SellerDecision {
+  Informed = 1,
+  Accepted = 2,
+  Rejected = 3,
+  Unknown = -1,
+}
+
+export function sellerDecisionFromWireValue(value: number): SellerDecision {
+  return enumFromWireValue(SellerDecision, value, SellerDecision.Unknown);
+}
+
+export const SELLER_DECISION_NAMES: Readonly<Record<string, SellerDecision>> = {
+  INFORMADO: SellerDecision.Informed,
+  ACEITO: SellerDecision.Accepted,
+  RECUSADO: SellerDecision.Rejected,
+};
+
+export const SELLER_DECISION_WIRE: Readonly<Record<number, string>> = {
+  [SellerDecision.Accepted]: 'ACEITO',
+  [SellerDecision.Rejected]: 'RECUSADO',
 };

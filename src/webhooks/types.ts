@@ -1,6 +1,6 @@
 import { enumFromWireValue } from '../internal/util/enumMapping';
 import type { ProposalEventReason, ProposalStatus } from '../proposals/enums';
-import type { ProposalParticipantState } from '../proposals/types';
+import type { ProposalParticipantState, ProposalSellerState } from '../proposals/types';
 
 export enum WebhookType {
   Customer = 1,
@@ -92,7 +92,7 @@ export interface ProposalWebhookEvent {
   refusalReason?: string;
   eventDate?: string;
   buyer?: ProposalParticipantState;
-  seller?: ProposalParticipantState;
+  seller?: ProposalSellerState;
   store?: ProposalParticipantState;
   /** `true` no payload v2 (retrato completo). */
   isDetailed: boolean;

@@ -11,7 +11,7 @@ const AUTOMATIC_KEY_PATHS = new Set([
 ]);
 
 const DOCUMENT_UPLOAD_PATH = /^v2\/proposal\/[^/]+\/document$/;
-const REPLACEMENT_SEMANTICS_PATH = /^v2\/proposal\/[^/]+\/(vehicle-detail|deposit-account)$/;
+const REPLACEMENT_SEMANTICS_PATH = /^v2\/proposal\/[^/]+\/(vehicle-detail|deposit-account|seller\/deposit-account)$/;
 const WEBHOOK_ITEM_PATH = /^v1\/webhook\/[^/]+$/;
 const ACCESS_TOKEN_PATH = 'v1/authentication/accesstoken';
 

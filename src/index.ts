@@ -110,6 +110,10 @@ export {
   depositAccountTypeFromWireValue,
   ProposalEventReason,
   proposalEventReasonFromWireValue,
+  SellerPersonType,
+  sellerPersonTypeFromWireValue,
+  SellerDecision,
+  sellerDecisionFromWireValue,
 } from './proposals/enums';
 export {
   PendingActionKind,
@@ -119,10 +123,16 @@ export {
   type ProposalDocument,
   type ProposalParticipantState,
   type ProposalDetails,
+  type ProposalSellerState,
+  type SellerCompanyDetails,
   type ProposalSummary,
   type VehicleDetails,
   type DepositAccount,
   type ProposalDocumentUpload,
+  type SellerNotificationRequest,
+  type SellerInfo,
+  type SellerDepositAccount,
+  type SellerCompany,
   type PendingAction,
 } from './proposals/types';
 export { getPendingActions, type ProposalParticipants } from './proposals/pendingActions';

@@ -8,10 +8,15 @@ import {
   documentUploadToWire,
   proposalDetailsToPublic,
   proposalSummaryToPublic,
+  sellerCompanyToWire,
+  sellerDecisionToWire,
+  sellerDepositAccountToWire,
+  sellerNotificationToWire,
+  sellerToWire,
   vehicleDetailsToWire,
 } from '../internal/mapping/proposalMapper';
 import type { ListRequest, PagedResult } from '../pagedResult';
-import { DepositAccountType, DocumentType, ProposalParticipant } from './enums';
+import { DepositAccountType, DocumentType, ProposalParticipant, SellerDecision, SellerPersonType } from './enums';
 import { validateDocumentFile } from './documentFile';
 import type {
   CreateProposalRequest,
@@ -19,6 +24,10 @@ import type {
   ProposalDetails,
   ProposalDocumentUpload,
   ProposalSummary,
+  SellerCompany,
+  SellerDepositAccount,
+  SellerInfo,
+  SellerNotificationRequest,
   VehicleDetails,
 } from './types';
 
@@ -46,6 +55,27 @@ export interface ProposalsClient {
    * em todas as tentativas automáticas dessa chamada.
    */
   uploadDocument(proposalId: string, upload: ProposalDocumentUpload, idempotencyKey?: string): Promise<void>;
+
+  /**
+   * Pede à Credicarro que convide o vendedor da intermediação (`POST v2/proposal/{id}/seller/notification`, `202`).
+   * Só na notificação pela Credicarro; não é repetida automaticamente.
+   */
+  requestSellerNotification(proposalId: string, request: SellerNotificationRequest): Promise<void>;
+
+  /** Informa o vendedor da intermediação (`POST v2/proposal/{id}/seller`, `201`). Não é repetida automaticamente. */
+  sendSeller(proposalId: string, seller: SellerInfo): Promise<void>;
+
+  /**
+   * Registra o aceite ou a recusa do vendedor (`POST v2/proposal/{id}/seller/decision`, `204`).
+   * Só na notificação própria; não é repetida automaticamente.
+   */
+  sendSellerDecision(proposalId: string, decision: SellerDecision): Promise<void>;
+
+  /** Inclui ou substitui a conta de recebimento do vendedor (`POST v2/proposal/{id}/seller/deposit-account`, `204`). */
+  sendSellerDepositAccount(proposalId: string, account: SellerDepositAccount): Promise<void>;
+
+  /** Inclui os dados da empresa do vendedor lojista (`POST v2/proposal/{id}/seller/company`, `204`). Não é repetida automaticamente. */
+  sendSellerCompany(proposalId: string, company: SellerCompany): Promise<void>;
 }
 
 export class ProposalsClientImpl implements ProposalsClient {
@@ -84,8 +114,7 @@ export class ProposalsClientImpl implements ProposalsClient {
   }
 
   async sendDepositAccount(proposalId: string, account: DepositAccount): Promise<void> {
-    if (account.accountType === DepositAccountType.Unknown)
-      throw new RangeError('accountType deve ser Checking, Savings ou Payment.');
+    ensureKnownAccountType(account.accountType);
 
     const response = await this.executor.post(
       `v2/proposal/${encodeURIComponent(proposalId)}/deposit-account`,
@@ -110,4 +139,69 @@ export class ProposalsClientImpl implements ProposalsClient {
     );
     ApiRequestExecutor.ensureSuccess(response);
   }
+
+  async requestSellerNotification(proposalId: string, request: SellerNotificationRequest): Promise<void> {
+    ensureKnownPersonType(request.personType);
+
+    const response = await this.executor.post(
+      `v2/proposal/${encodeURIComponent(proposalId)}/seller/notification`,
+      sellerNotificationToWire(request),
+    );
+    ApiRequestExecutor.ensureSuccess(response);
+  }
+
+  async sendSeller(proposalId: string, seller: SellerInfo): Promise<void> {
+    ensureKnownPersonType(seller.personType);
+
+    if (seller.personType === SellerPersonType.Individual && !seller.cpf)
+      throw new RangeError('cpf é obrigatório para o vendedor pessoa física.');
+
+    if (seller.personType === SellerPersonType.Company && !seller.cnpj)
+      throw new RangeError('cnpj é obrigatório para o vendedor lojista.');
+
+    const response = await this.executor.post(`v2/proposal/${encodeURIComponent(proposalId)}/seller`, sellerToWire(seller));
+    ApiRequestExecutor.ensureSuccess(response);
+  }
+
+  async sendSellerDecision(proposalId: string, decision: SellerDecision): Promise<void> {
+    if (decision !== SellerDecision.Accepted && decision !== SellerDecision.Rejected)
+      throw new RangeError('decision deve ser Accepted ou Rejected.');
+
+    const response = await this.executor.post(
+      `v2/proposal/${encodeURIComponent(proposalId)}/seller/decision`,
+      sellerDecisionToWire(decision),
+    );
+    ApiRequestExecutor.ensureSuccess(response);
+  }
+
+  async sendSellerDepositAccount(proposalId: string, account: SellerDepositAccount): Promise<void> {
+    ensureKnownAccountType(account.accountType);
+
+    const response = await this.executor.post(
+      `v2/proposal/${encodeURIComponent(proposalId)}/seller/deposit-account`,
+      sellerDepositAccountToWire(account),
+    );
+    ApiRequestExecutor.ensureSuccess(response);
+  }
+
+  async sendSellerCompany(proposalId: string, company: SellerCompany): Promise<void> {
+    if (company.openingDate instanceof Date && Number.isNaN(company.openingDate.getTime()))
+      throw new RangeError('openingDate deve ser uma data válida.');
+
+    const response = await this.executor.post(
+      `v2/proposal/${encodeURIComponent(proposalId)}/seller/company`,
+      sellerCompanyToWire(company),
+    );
+    ApiRequestExecutor.ensureSuccess(response);
+  }
+}
+
+function ensureKnownPersonType(personType: SellerPersonType): void {
+  if (personType !== SellerPersonType.Individual && personType !== SellerPersonType.Company)
+    throw new RangeError('personType deve ser Individual ou Company.');
+}
+
+function ensureKnownAccountType(accountType: DepositAccountType): void {
+  if (accountType !== DepositAccountType.Checking && accountType !== DepositAccountType.Savings && accountType !== DepositAccountType.Payment)
+    throw new RangeError('accountType deve ser Checking, Savings ou Payment.');
 }

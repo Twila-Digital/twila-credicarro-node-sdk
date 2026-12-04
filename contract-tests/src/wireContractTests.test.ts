@@ -168,6 +168,16 @@ describe('contrato contra o openapi.yaml público', () => {
     ).toBeDefined();
   });
 
+  it('o SDK cobre todas as operações do openapi.yaml', () => {
+    const covered = new Set(SDK_OPERATIONS.map(([method, path]) => `${method} ${path}`));
+    const documented = Object.entries(document.paths).flatMap(([path, operations]) =>
+      Object.keys(operations).map((method) => `${method} ${path}`),
+    );
+
+    expect(documented.filter((operation) => !covered.has(operation))).toEqual([]);
+    expect(covered.size).toBe(documented.length);
+  });
+
   it('as rotas autenticadas exigem bearerAuth e a de token não', () => {
     expect((operation('post', '/v1/authentication/accesstoken') as { security?: unknown[] }).security).toEqual([]);
     expect((operation('get', '/v2/proposal/{propostaId}') as { security?: unknown[] }).security).toEqual([{ bearerAuth: [] }]);
